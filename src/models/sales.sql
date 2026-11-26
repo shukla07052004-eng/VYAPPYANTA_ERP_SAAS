@@ -17,9 +17,25 @@ CREATE TABLE invoices (
 CREATE TABLE invoice_item (
     invoice_item_id SERIAL PRIMARY KEY,
     invoice_id INT NOT NULL REFERENCES invoices(invoice_id) ON DELETE CASCADE,
-    tem_id INT NOT NULL REFERENCES items(items_id),
-    quantity NUMERIC(12, 2) NOT NULL,
+    items_id INT NOT NULL REFERENCES items(items_id),
+    hsn VARCHAR(10) NOT NULL,
+    qty NUMERIC(12, 2) NOT NULL,
     price NUMERIC(12, 2) NOT NULL,
-    tax NUMERIC(12, 2) NOT NULL DEFAULT 0,
-    total NUMERIC(12, 2) NOT NULL
+    discount NUMERIC(12, 2) NOT NULL,
+    base_amount NUMERIC(12, 2) NOT NULL,
+    tax_amount NUMERIC(12, 2) NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL
 )
+
+
+SELECT *
+FROM invoices;
+SELECT * FROM invoice_item;
+
+DROP TABLE invoice_item;
+
+ALTER TABLE invoices
+ADD COLUMN mode VARCHAR(20) NOT NULL DEFAULT 'Credit' 
+CHECK (
+        mode IN ('Credit', 'Cash', 'Bank', 'UPI', 'Against GRN')
+);

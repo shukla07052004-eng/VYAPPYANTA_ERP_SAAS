@@ -2,7 +2,7 @@ CREATE TABLE parties(
     party_id SERIAL PRIMARY KEY,
     party_name VARCHAR(100) NOT NULL UNIQUE,
     party_type VARCHAR(50) NOT NULL 
-        CHECK (party_type IN ( 'Customer', 'Supplier', 'Distributor', 'Carrier', 'Agent')),
+        CHECK (party_type IN ( 'Customer', 'Supplier', 'Distributor', 'Carrier', 'Agent', 'Both')),
     account_group VARCHAR(50) NOT NULL
         CHECK (account_group IN ( 'Sundry Debtors', 'Sundry Creditors', 'Distributors', 'Transporters', 'Commission Agents')),
     gstin VARCHAR(15) NOT NULL UNIQUE CHECK (gstin ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$'),

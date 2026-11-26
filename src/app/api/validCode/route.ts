@@ -1,6 +1,4 @@
 import Pool from "@/lib/dbconnect";
-
-
 export async function POST(request: Request) {
     
     try {

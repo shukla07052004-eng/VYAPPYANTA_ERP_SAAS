@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/dbconnect";
-import {Purchase} from "@/models/purchaseModel";
-import PurchaseCounter from "@/models/PurchaseCounter";
+// import PurchaseCounter from "@/models/PurchaseCounter";
 
 export async function POST(req: NextRequest) {
   try {
-    await connectDB();
 
     const data = await req.json();
 
@@ -18,26 +15,6 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    const year = new Date().getFullYear();
-
-    const counter = await PurchaseCounter.findOneAndUpdate(
-      {
-        key: `Purchse-${year}`,
-      },
-      {
-        $inc: {
-          seq: 1,
-        },
-      },
-      {
-        new: true,
-        upsert: true,
-      }
-    );
-
-    const billNo =
-      `PO-${year}-${String(counter.seq).padStart(4, "0")}`;
 
     const result = await Purchase.create({
       ...data,

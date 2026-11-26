@@ -1,17 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/dbconnect";
-import { Expense } from "@/models/expenseWorker"
+import pool from "@/lib/dbconnect";
 
 export async function GET() {
   try {
-    await connectDB()
-
-    const expense = await Expense.find({}).sort({ createdAt: -1 })
+    const expense = await pool.query(
+      `SELECT * 
+      FROM expenses
+      ORDER BY created_id DESC
+      RETURNING *`
+    )
 
     return NextResponse.json(
       {
         success: true,
-        data: expense,
+        data: expense.rows,
       },
       { status: 200 }
     )
@@ -33,7 +35,6 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    await connectDB()
 
     const data = await req.json()
 
@@ -57,13 +58,21 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const expense = await Expense.create(data)
+    const {title, description, category, amount, expenseDate, mode, notes} = data
+    const expense = await pool.query(
+      `INSERT INTO expenses (title, description, category, amount, expense_date, mode, notes)
+      VALUES
+      ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING *,
+      expense_id AS id`,
+      [title, description, category, amount, expenseDate, mode, notes]
+    )
 
     return NextResponse.json(
       {
         success: true,
         message: "Worker added successfully",
-        data: expense,
+        data: expense.rows,
       },
       { status: 201 }
     )

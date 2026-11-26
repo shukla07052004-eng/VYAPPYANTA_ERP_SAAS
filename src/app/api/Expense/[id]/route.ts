@@ -1,19 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/dbconnect";
-import { Expense } from "@/models/expenseWorker"
+import pool from '@/lib/dbconnect'
 
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
 
     const { id } = await params;
 
-    const deletedExpense = await Expense.findByIdAndDelete(id);
+    const deletedExpense = await pool.query(
+      `DELETE FROM expenses WHERE expense_id = $1 RETURNING *`,
+      [id]
+    );
 
-    if (!deletedExpense) {
+    if (deletedExpense.rows.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -26,7 +27,7 @@ export async function DELETE(
     return NextResponse.json({
       success: true,
       message: "Expense deleted successfully",
-      data: deletedExpense,
+      data: deletedExpense.rows[0],
     });
   } catch (error) {
     console.error("DELETE /api/Expense/[id] error:", error);

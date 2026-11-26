@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/dbconnect";
-import { Worker } from "@/models/workerModel"
+import pool from "@/lib/dbconnect";
 
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
 
     const { id } = await params;
 
-    const deletedWorker = await Worker.findByIdAndDelete(id);
+    const Worker = await pool.query(
+      `SELECT * FROM workers WHERE worker_id = $1 `,
+      [id]
+    );
+
+    const deletedWorker = Worker.rows[0]
 
     if (!deletedWorker) {
       return NextResponse.json(

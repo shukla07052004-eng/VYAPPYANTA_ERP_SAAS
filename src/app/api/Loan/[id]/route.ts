@@ -1,13 +1,11 @@
-import connectDB from "@/lib/dbconnect";
 import { NextRequest, NextResponse } from "next/server";
-import { Loan } from "@/models/loanModel";
+import pool from "@/lib/dbconnect";
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
 
     const { id } = await params;
 
@@ -24,18 +22,25 @@ export async function PATCH(
     const body = await req.json();
 
     // Don't allow _id/id to be changed through PATCH
-    const { _id, id: bodyId, ...updateData } = body;
+    const { _id, id: bodyId, name, institution, interestRate, rmiAmount, dueDate, remainingBalance, Reminder} = body;
 
-    const updatedLoan = await Loan.findByIdAndUpdate(
-      id,
-      updateData,
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
+      const updatedLoan = await pool.query(
+        `UPDATE loans 
+        SET
+          name = $1,
+          institution = $2,
+          interest_rate = $3,
+          emi_amount = $4,
+          due_date = $5,
+          remaining_balance = $6,
+          reminder = $7
+        WHERE
+          loan_id = $8
+        RETURNING *;`,
+        [ name, institution, interestRate, rmiAmount, dueDate, remainingBalance, Reminder, _id || bodyId]
+      );
 
-    if (!updatedLoan) {
+    if (updatedLoan.rows.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -49,7 +54,7 @@ export async function PATCH(
       {
         success: true,
         message: "Loan updated successfully",
-        data: updatedLoan,
+        data: updatedLoan.rows[0],
       },
       { status: 200 }
     );
@@ -71,13 +76,16 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        await connectDB();
-
         const { id } = await params;
 
-        const deletedLoan = await Loan.findByIdAndDelete(id);
+        const deletedLoan = await pool.query(
+          `DELETE FROM loans
+          WHERE loan_id = $1
+          RETURNING *`,
+          [id]
+        );
 
-        if (!deletedLoan) {
+        if (deletedLoan.rows.length === 0) {
             return NextResponse.json(
                 {
                     success: false,
@@ -90,7 +98,7 @@ export async function DELETE(
         return NextResponse.json({
             success: true,
             message: "Loan deleted successfully",
-            data: deletedLoan,
+            data: deletedLoan.rows[0],
         });
     } catch (error) {
         console.error("DELETE /api/Loan/[id] error:", error);

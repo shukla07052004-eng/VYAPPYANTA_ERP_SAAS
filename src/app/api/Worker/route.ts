@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/dbconnect";
-import { Worker } from "@/models/workerModel"
-
+import pool from "@/lib/dbconnect"
 export async function POST(req: NextRequest) {
   try {
-    await connectDB()
 
     const data = await req.json()
 
@@ -23,6 +20,8 @@ export async function POST(req: NextRequest) {
     const Phone = Number(data.Phone)
     const Salary = Number(data.Salary)
     const joinDate = data.joinDate || ""
+    const   paid= false
+    const advance= 0
 
     if (!Name) {
       return NextResponse.json(
@@ -74,16 +73,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const worker = await Worker.create({
-      Name,
-      Role,
-      Phone,
-      Salary,
-      joinDate,
-
-      paid: false,
-      advance: 0,
-    })
+    const worker = await pool.query(
+    `INSERT INTO workers (worker_name, role, phone, salary, join_date, paid, advance)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
+    RETURNING *`,
+    [Name, Role, Phone, Salary, joinDate, paid, advance]
+    )
+    
 
     return NextResponse.json(
       {
@@ -111,8 +107,14 @@ export async function POST(req: NextRequest) {
 }
 export async function GET() {
   try {
-    await connectDB()
-    const workers = await Worker.find({}).sort({ createdAt: -1 })
+    const worker = await pool.query(
+      `SELECT * 
+      FROM workers
+      ORDER BY created_at DESC`
+    )
+
+    const workers = worker.rows
+
     return NextResponse.json(
       {
         success: true,

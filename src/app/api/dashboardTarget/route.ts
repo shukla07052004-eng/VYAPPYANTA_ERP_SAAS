@@ -1,19 +1,21 @@
 import connectDB from "@/lib/dbconnect";
 import { NextRequest, NextResponse } from "next/server";
-import { Target } from "@/models/targetModel";
-import { success } from "zod";
+import pool from "@/lib/dbconnect";
 
 
 export async function POST(req: NextRequest) {
     try {
-        await connectDB();
 
         const data = await req.json();
         const { title, targetValue, currentValue, deadline, priority, completed, notes } = data;
+        const normalizedTitle = title.trim().toLowerCase();
 
-        const existingTarget = await Target.findOne({ title });
+        const existingTarget = await pool.query(
+            `SELECT * FROM targets WHERE title = $1 `,
+            [normalizedTitle]
+        );
 
-        if (existingTarget) {
+        if (existingTarget.rows.length > 0) {
             return Response.json(
                 {
                     success: false,
@@ -25,32 +27,18 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const target = await Target.create({
-            title,
-            targetValue,
-            currentValue,
-            deadline,
-            priority,
-            completed: completed ? "Open" : "Completed",
-            notes
-        });
-
-        const targetForClient = {
-            _id: target._id.toString(),
-            title: target.title,
-            targetValue: target.targetValue,
-            currentValue: target.currentValue,
-            deadline: target.deadline,
-            priority: target.priority,
-            completed: target.completed,
-            notes: target.notes,
-        };
+        const target = await pool.query(
+            `INSERT INTO targets (title, target_value, current_value, deadline, priority, completed, notes)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING *;`,
+            [title, targetValue, currentValue, deadline, priority, completed ? "Open" : "Completed", notes]
+        );
 
         return Response.json(
             {
                 success: true,
                 message: "Data saved successfully",
-                data: targetForClient
+                data: target
             },
             {
                 status: 201
@@ -71,9 +59,13 @@ export async function POST(req: NextRequest) {
 }
 export async function GET() {
     try {
-        await connectDB();
+        const target = await pool.query(
+            `SELECT * 
+             FROM targets
+             ORDER BY created_at DESC;`,
+        );
 
-        const targets = await Target.find();
+        const targets = target.rows
 
         return NextResponse.json({
             success: true,
@@ -91,15 +83,27 @@ export async function GET() {
         );
     }
 }
-export async function DELETE(request:NextRequest ) {
+export async function DELETE(request: NextRequest) {
     try {
-        await connectDB();
         const { searchParams } = new URL(request.url);
         const targetId = searchParams.get("id");
 
-        const deletedTarget = await Target.findByIdAndDelete(targetId);
+        if (!targetId) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Target ID is required"
+                },
+                { status: 400 }
+            );
+        }
 
-        if (!deletedTarget) {
+        const deletedTarget = await pool.query(
+            `DELETE FROM targets WHERE target_id = $1 RETURNING *`,
+            [targetId]
+        );
+
+        if (!(deletedTarget.rows.length > 0)) {
             return NextResponse.json(
                 {
                     success: false,
@@ -118,51 +122,104 @@ export async function DELETE(request:NextRequest ) {
         return NextResponse.json({
             success: false,
             message: "Something went wrong causing problem in DELETE"
-        })
+        },
+        {status: 500}
+    )
     }
 }
+
 export async function PATCH(req: NextRequest) {
-  try {
-    await connectDB();
+    try {
+        const data = await req.json();
 
-    const data = await req.json();
+        const {
+            target_id,
+            title,
+            target_value,
+            current_value,
+            deadline,
+            priority,
+            completion_status,
+            notes
+        } = data;
 
-    const { _id, ...updates } = data;
+        if (!target_id) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Target ID is required"
+                },
+                { status: 400 }
+            );
+        }
 
-    const updatedTarget = await Target.findByIdAndUpdate(
-      _id,
-      updates,
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
+        if (
+            !title?.trim() ||
+            !Number.isFinite(Number(target_value)) ||
+            !Number.isFinite(Number(current_value)) ||
+            !deadline ||
+            !["High", "Medium", "Low"].includes(priority) ||
+            !["Open", "Completed"].includes(completion_status)
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Invalid target data"
+                },
+                { status: 400 }
+            );
+        }
 
-    if (!updatedTarget) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Target not found",
-        },
-        { status: 404 }
-      );
+        const result = await pool.query(
+            `UPDATE targets
+             SET
+                title = $1,
+                target_value = $2,
+                current_value = $3,
+                deadline = $4,
+                priority = $5,
+                completion_status = $6,
+                notes = $7,
+                updated_at = CURRENT_TIMESTAMP
+             WHERE target_id = $8
+             RETURNING *`,
+            [
+                title.trim().toLowerCase(),
+                target_value,
+                current_value,
+                deadline,
+                priority,
+                completion_status,
+                notes ?? null,
+                target_id
+            ]
+        );
+
+        if (result.rows.length === 0) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Target not found"
+                },
+                { status: 404 }
+            );
+        }
+
+        return NextResponse.json({
+            success: true,
+            message: "Target updated successfully",
+            data: result.rows[0]
+        });
+
+    } catch (error) {
+        console.error("Failed to update target:", error);
+
+        return NextResponse.json(
+            {
+                success: false,
+                message: "Failed to update target"
+            },
+            { status: 500 }
+        );
     }
-
-    return NextResponse.json({
-      success: true,
-      message: "Target updated successfully",
-      data: updatedTarget,
-    });
-
-  } catch (error) {
-    console.error("Failed to update target:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to update target",
-      },
-      { status: 500 }
-    );
-  }
 }
