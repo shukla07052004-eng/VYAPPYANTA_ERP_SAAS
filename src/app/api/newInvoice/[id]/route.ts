@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/dbconnect";
-import Invoice from "@/models/salesModel";
+import pool from '@/lib/dbconnect'
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
 
     const { id } = await params;
 
@@ -25,9 +23,12 @@ export async function PATCH(
       );
     }
 
-    const invoice = await Invoice.findById(id);
+    const invoice = await pool.query(
+      `SELECT * FROM invoices WHERE invoice_id = $1`,
+      [id]
+    );
 
-    if (!invoice) {
+    if (invoice.rows.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -37,8 +38,8 @@ export async function PATCH(
       );
     }
 
-    const currentPaid = Number(invoice.paid || 0);
-    const total = Number(invoice.total || 0);
+    const currentPaid = Number(invoice.rows[0].paid || 0);
+    const total = Number(invoice.rows[0].total || 0);
 
     const newPaid = currentPaid + paymentAmount;
 
@@ -61,16 +62,21 @@ export async function PATCH(
     } else {
       status = "Pending";
     }
-
-    invoice.paid = newPaid;
-    invoice.status = status;
-
-    await invoice.save();
+    const invoices = await pool.query(
+      `UPDATE invoices 
+      SET 
+        paid = $1,
+        statud = $2
+      WHERE
+        invoice_id = $3
+      RETURNING *;`,
+      [newPaid, status, id]
+    );
 
     return NextResponse.json({
       success: true,
       message: "Payment recorded successfully",
-      data: invoice,
+      data: invoices.rows[0],
     });
   } catch (error) {
     console.error("PATCH /api/newInvoice/[id] error:", error);
@@ -90,13 +96,15 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
 
     const { id } = await params;
 
-    const deletedInvoice = await Invoice.findByIdAndDelete(id);
+    const deletedInvoice = await pool.query(
+      `DELETE FROM invoices WHERE invoice_id = $1 RETURNING *`,
+      [id]
+    );
 
-    if (!deletedInvoice) {
+    if (deletedInvoice.rowCount === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -109,7 +117,7 @@ export async function DELETE(
     return NextResponse.json({
       success: true,
       message: "Invoice deleted successfully",
-      data: deletedInvoice,
+      data: deletedInvoice.rows[0],
     });
   } catch (error) {
     console.error("DELETE /api/newInvoice/[id] error:", error);

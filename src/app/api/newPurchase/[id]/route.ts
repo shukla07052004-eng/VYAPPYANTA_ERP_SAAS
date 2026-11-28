@@ -1,31 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import mongoose from "mongoose";
-import connectDB from "@/lib/dbconnect";
-import {Purchase} from "@/models/purchaseModel";
+import pool from "@/lib/dbconnect";
 
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
 
     const { id } = await params;
 
     // Validate MongoDB ObjectId
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!id) {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid purchase ID",
+          message: "id not recieved",
         },
         { status: 400 }
       );
     }
 
-    const deletedPurchase = await Purchase.findByIdAndDelete(id);
+    const deletedPurchase = await pool.query(
+      `DELETE FROM purchases WHERE purchase_id = $1 RETURNING *`,
+      [id]
+    );
 
-    if (!deletedPurchase) {
+    if (deletedPurchase.rows.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -39,7 +39,7 @@ export async function DELETE(
       {
         success: true,
         message: "Purchase deleted successfully",
-        data: deletedPurchase,
+        data: deletedPurchase.rows[0],
       },
       { status: 200 }
     );

@@ -16,45 +16,21 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    // const year = new Date().getFullYear();
-
-    // const counter = await InvoiceCounter.findOneAndUpdate(
-    //   {
-    //     key: `invoice-${year}`,
-    //   },
-    //   {
-    //     $inc: {
-    //       seq: 1,
-    //     },
-    //   },
-    //   {
-    //     new: true,
-    //     upsert: true,
-    //   }
-    // );
-
-    // const invoiceNumber =
-    //   `INV-${year}-${String(counter.seq).padStart(3, "0")}`;
-
-    // const result = await Invoice.create({
-    //   ...data,
-    //   invoiceNumber,
-    // });
-    // SELECT * FROM invoices;
     const result = await pool.query(
-      `INSERT INTO invoices (invoice_id, party_id, invoice_number, invoice_type, date, due_date, sub_total, tax_breakdown, total, paid, status, mode)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO invoices ( invoice_number, party_id, invoice_type, date, due_date, sub_total, tax_breakdown, total, paid, status, mode)
+       VALUES (nextval('invoice_number_seq')::TEXT, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING *;`,
-      [data.invoice_id, data.party_id, data.invoice_number, data.invoice_type, data.date, data.due_date, data.sub_total, JSON.stringify(data.tax_breakdown), data.total, data.paid, data.status, data.mode]
+      [data.partyId,  data.invoiceType, data.date, data.dueDate, data.subtotal, JSON.stringify(data.tax_breakdown), data.total, data.paid, data.status, data.transport]
     )
+
+    const results = result.rows[0]
 
     // there are more tasks have to be done after creating invoice like updating stock, updating party balance, etc. but for now we will just return the created invoice.
 
     return NextResponse.json({
       success: true,
       message: "Invoice created successfully",
-      data: result,
+      data: results,
     });
 
   } catch (error) {
