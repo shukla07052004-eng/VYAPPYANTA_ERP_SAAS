@@ -73,7 +73,7 @@ export async function GET() {
         message:
           error instanceof Error
             ? error.message
-            : "Failed to fetch workers",
+            : "Failed to fetch loan details",
       },
       { status: 500 }
     )

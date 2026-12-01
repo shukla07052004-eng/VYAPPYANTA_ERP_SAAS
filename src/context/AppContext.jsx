@@ -371,31 +371,31 @@ export function AppProvider({ children }) {
     return true;
   }, []);
 
-  useEffect(() => {
-    const loadItemsFromMongoDB = async () => {
-      try {
-        const response = await fetch('/api/itemContent')
-        const result = await response.json()
+  // useEffect(() => {
+  //   const loadItemsFromMongoDB = async () => {
+  //     try {
+  //       const response = await fetch('/api/itemContent')
+  //       const result = await response.json()
 
-        console.log('ITEM GET STATUS:', response.status)
-        console.log('ITEM GET RESPONSE:', result)
+  //       console.log('ITEM GET STATUS:', response.status)
+  //       console.log('ITEM GET RESPONSE:', result)
 
-        if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || 'Failed to fetch items'
-          )
-        }
+  //       if (!response.ok || !result.success) {
+  //         throw new Error(
+  //           result.message || 'Failed to fetch items'
+  //         )
+  //       }
 
-        const mongoItems = (result.data || []).map(normalizeMongoItem)
+  //       const mongoItems = (result.data || []).map(normalizeMongoItem)
 
-        setItems(mongoItems)
-      } catch (error) {
-        console.error('❌ Failed to load items from MongoDB:', error)
-      }
-    }
+  //       setItems(mongoItems)
+  //     } catch (error) {
+  //       console.error('❌ Failed to load items from MongoDB:', error)
+  //     }
+  //   }
 
-    loadItemsFromMongoDB()
-  }, [])
+  //   loadItemsFromMongoDB()
+  // }, [])
 
 
   useEffect(() => {

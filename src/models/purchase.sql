@@ -1,8 +1,6 @@
 CREATE TABLE purchases (
     purchase_id SERIAL PRIMARY KEY,
     bill_no VARCHAR(50) NOT NULL UNIQUE,
-    -- Supplier relationship
-    ADD COLUMN supplier_name VARCHAR(100) NOT NULL;
     supplier_id INT NOT NULL REFERENCES parties(party_id),
     date DATE NOT NULL,
     due_date DATE NOT NULL,
@@ -27,7 +25,6 @@ CREATE TABLE purchases (
 CREATE TABLE purchase_items (
     purchase_item_id SERIAL PRIMARY KEY,
     purchase_id INT NOT NULL REFERENCES purchases(purchase_id) ON DELETE CASCADE,
-    description TEXT NOT NULL,
     hsn VARCHAR(8),
     quantity NUMERIC(12, 3) NOT NULL CHECK (quantity > 0),
     rate NUMERIC(14, 2) NOT NULL CHECK (rate >= 0),
@@ -73,3 +70,12 @@ SELECT * FROM purchase_items;
 ALTER TABLE purchase_items
 ADD COLUMN item_id INT REFERENCES items(items_id),
 ADD COLUMN item_name VARCHAR(255);
+
+ALTER TABLE purchases
+DROP COLUMN supplier_name;
+ALTER TABLE purchase_items
+DROP COLUMN description;
+
+SELECT * FROM purchases
+SELECT * FROM purchase_items
+

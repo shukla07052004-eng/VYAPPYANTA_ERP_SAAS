@@ -42,13 +42,13 @@ export default function NewPurchasePage() {
   const footerFocusRefs = useRef([])
   const supplierOptionRefs = useRef([])
   const supplierParties = useMemo(
-    () => (parties ?? []).filter((party) => party.type === 'Supplier' || party.type === 'Both'),
+    () => (parties ?? []).filter((party) => party.party_type === 'Supplier' || party.party_type === 'Both'),
     [parties],
   )
   const { isOpen, setOpen, suggestions, highlightedIndex, setHighlightedIndex, handleKeyDown } = useAutocomplete({
     items: supplierParties,
     value: form.supplier,
-    getLabel: (party) => party.name,
+    getLabel: (party) => party.party_name,
   })
 
   const computedItems = items.map((item) => {
@@ -120,21 +120,20 @@ export default function NewPurchasePage() {
   }
 
   const applySupplier = (party) => {
-  if (!party || typeof party !== 'object') return
+    if (!party || typeof party !== 'object') return
 
-  setForm((current) => ({
-    ...current,
-    supplier:party.name ||party.companyName ||'',
-    supplierId: party.id || '',
-    phone:party.phone ||'',
-    city:party.address?.city ||'',
-    gstin:party.gstin ||'',
-    contactPerson:party.primaryContactName ||'',
-    billingAddress:party.address?.addressLine1 ||'',
-  }))
+    setForm((current) => ({
+      ...current,
+      supplier: party.party_name || party.name || '',
+      supplierId: party.party_id || '',
+      phone: party.contact_number || '',
+      city: party.city || '',
+      gstin: party.gstin || '',
+      contactPerson: party.party_name || '',
+    }))
 
-  setOpen(false)
-}
+    setOpen(false)
+  }
 
   const focusHeaderField = useCallback((index) => {
     const node = headerFocusRefs.current[index]
@@ -184,19 +183,42 @@ export default function NewPurchasePage() {
     setErrors((current) => ({ ...current, items: undefined }))
   }
 
-  const applyItemMaster = useCallback((rowIndex, item) => {
-    setItems((current) => current.map((row, index) => (
-      index === rowIndex
-        ? {
-          ...row,
-          desc: item.name,
-          hsn: item.hsn || row.hsn,
-          rate: item.lastRate ? String(item.lastRate) : row.rate,
-          taxPct: item.gstSlab ?? row.taxPct,
-        }
-        : row
-    )))
-  }, [])
+  const applyItemMaster = useCallback(async (rowIndex, selectedItem) => {
+    try {
+      const response = await fetch(
+        `/api/items/${selectedItem.items_id}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to fetch item");
+      }
+
+      const item = data.item;
+
+      setItems((current) => current.map((row, index) => (
+        index === rowIndex
+          ? {
+            ...row,
+            itemId: item.items_id,
+            desc: item.item_name,
+            rate: String(item.purchase_price),
+            qty: '1',
+            discountPct: String(item.discount),
+            hsn: item.item_hsn,
+            taxPct: item.gst,
+          }
+          : row
+      )));
+
+      // Update the item's recent usage through your API helper.
+      await touchRecentItem(item.items_id, 'used');
+
+    } catch (error) {
+      console.error("Item selection failed:", error);
+    }
+  }, [touchRecentItem]);
 
   const appendRow = useCallback(() => {
     setTaxPickerState(null)
@@ -259,6 +281,32 @@ export default function NewPurchasePage() {
     }
   }, [advanceFromTaxField])
 
+  const generateNextBillNo = (purchases = []) => {
+    const year = new Date().getFullYear();
+    const prefix = `PO-${year}-`;
+
+    const maxNumber = purchases.reduce((max, purchase) => {
+      const billNo = purchase.billNo || "";
+
+      if (!billNo.startsWith(prefix)) return max;
+
+      const number = Number(billNo.slice(prefix.length));
+
+      return Number.isInteger(number)
+        ? Math.max(max, number)
+        : max;
+    }, 0);
+
+    return `${prefix}${String(maxNumber + 1).padStart(2, "0")}`;
+  };
+
+  useEffect(() => {
+    if (!purchases) return;
+    if (form.billNo) return;
+
+    setField("billNo", generateNextBillNo(purchases));
+  }, [purchases]);
+
   const savePurchase = useCallback(async () => {
     const nextErrors = {}
     if (!form.supplier.trim()) nextErrors.supplier = 'Supplier name is required'
@@ -267,48 +315,37 @@ export default function NewPurchasePage() {
     if (Object.keys(nextErrors).length) return false
 
     try {
+      const purchaseItems = computedItems
+        .filter((item) => item.desc.trim())
+        .map((item) => ({
+          item_id: item.itemId || null,
+          hsn: item.hsn || null,
+          quantity: item.qty,
+          rate: item.rate,
+          discount_pct: item.discountPct,
+          tax_pct: item.taxPct,
+          tax_label: `GST @ ${item.taxPct}%`,
+          base_amount: item.baseAmount,
+          tax_amount: item.taxAmount,
+          amount: item.lineTotal,
+        }));
+
       const payload = {
-        customer: {
-          Party: form.supplier.trim(),
-          partyId: form.supplierId,
-          phone: form.phone,
-          city: form.city,
-          gstin: form.gstin,
-          contactPerson: form.contactPerson,
-          billingAddress: form.billingAddress,
-        },
-
-        billNo: form.billNo.trim(),
-        purchaseType: form.purchaseType,
+        supplier_id: form.supplierId,
+        bill_no: form.billNo.trim(),
+        purchase_type: form.purchaseType,
         date: form.date,
-        dueDate: form.dueDate,
-
-        items: computedItems
-          .filter((item) => item.desc.trim())
-          .map((item) => ({
-            desc: item.desc,
-            hsn: item.hsn,
-            qty: item.qty,
-            rate: item.rate,
-            discountPct: item.discountPct,
-            taxPct: item.taxPct,
-            taxLabel: `GST ${item.taxPct}%`,
-            baseAmount: item.baseAmount,
-            taxAmount: item.taxAmount,
-            amount: item.lineTotal,
-          })),
-
-        // 👇 THESE ARE BEING SENT
+        due_date: form.dueDate,
         subtotal,
         tax,
-        taxBreakdown,
-
-        amount: total,
+        tax_breakdown: taxBreakdown,
+        Amount: total,
         paid: 0,
         mode: transport.dispatchThrough,
         status: 'Unpaid',
         notes: form.notes,
-      }
+        items: purchaseItems,
+      };
       console.log("SENDING Purchase INVOICE:", payload)
 
       const response = await fetch("/api/newPurchase", {
@@ -502,7 +539,7 @@ export default function NewPurchasePage() {
       }
 
       event.preventDefault()
-      const exact = supplierParties.find((party) => party.name?.toLowerCase() === form.supplier.toLowerCase())
+      const exact = supplierParties.find((party) => party.party_name?.toLowerCase() === form.supplier.toLowerCase())
       if (exact) {
         commitSupplierSelection(exact)
       }
@@ -553,7 +590,7 @@ export default function NewPurchasePage() {
                   <div className="erp-dropdown">
                     {suggestions.map((party, index) => (
                       <button
-                        key={party.id}
+                        key={party.party_id}
                         ref={(node) => {
                           supplierOptionRefs.current[index] = node
                         }}
@@ -567,12 +604,12 @@ export default function NewPurchasePage() {
                         onMouseEnter={() => setHighlightedIndex(index)}
                         data-active={highlightedIndex === index ? 'true' : 'false'}
                       >
-                        <div>{party.name}</div>
+                        <div>{party.party_name}</div>
 
                         <div>
-                          {party.address?.city || 'No city'}
+                          {party.city || 'No city'}
                           {' | '}
-                          {party.phone || 'No phone'}
+                          {party.contact_number || 'No phone'}
                         </div>
                       </button>
                     ))}
@@ -658,7 +695,7 @@ export default function NewPurchasePage() {
                             onChange={(nextValue) => updateItem(index, 'desc', nextValue)}
                             onSelect={(item) => {
                               applyItemMaster(index, item)
-                              touchRecentItem(item.id, 'used')
+                              touchRecentItem(item.item_id, 'used')
                               requestAnimationFrame(() => focusCell(index, 'qty'))
                             }}
                             onKeyDown={(event) => handleGridKeyDown(event, index, 'desc')}

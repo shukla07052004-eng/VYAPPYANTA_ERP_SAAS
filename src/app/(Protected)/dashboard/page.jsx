@@ -123,18 +123,35 @@ export default function Dashboard() {
     console.log("SAVE TARGET PAYLOAD:", payload);
 
     const nextTarget = normalizeTarget(payload);
+    const method = nextTarget.target_id ? "PATCH" : "POST";
+    const requestBody = method === "PATCH"
+      ? {
+          target_id: nextTarget.target_id,
+          title: nextTarget.title,
+          target_value: nextTarget.targetValue,
+          current_value: nextTarget.currentValue,
+          deadline: nextTarget.deadline,
+          priority: nextTarget.priority,
+          completion_status: nextTarget.completed,
+          notes: nextTarget.notes,
+        }
+      : {
+          title: nextTarget.title,
+          target_value: nextTarget.targetValue,
+          current_value: nextTarget.currentValue,
+          deadline: nextTarget.deadline,
+          priority: nextTarget.priority,
+          completion_status: nextTarget.completed,
+          notes: nextTarget.notes,
+        };
 
     try {
-      // Existing target = PATCH
-      // New target = POST
-      const method = nextTarget._id ? "PATCH" : "POST";
-
       const response = await fetch("/api/dashboardTarget", {
         method,
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(nextTarget),
+        body: JSON.stringify(requestBody),
       });
 
       const result = await response.json();
@@ -222,8 +239,14 @@ export default function Dashboard() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          _id: targetId,
-          completed: newCompleted,
+          target_id: target.target_id,
+          title: target.title,
+          target_value: target.targetValue,
+          current_value: target.currentValue,
+          deadline: target.deadline,
+          priority: target.priority,
+          completion_status: newCompleted,
+          notes: target.notes,
         }),
       });
 
@@ -256,9 +279,8 @@ export default function Dashboard() {
     }
   };
 
-
-
   return (
+
     <div className="animate-slide">
       {viewPO && <PurchaseInvoiceView purchase={viewPO} onClose={() => setViewPO(null)} />}
       {viewInvoice && <InvoiceView invoice={viewInvoice} onClose={() => setViewInvoice(null)} />}
@@ -778,20 +800,36 @@ function createEmptyTarget() {
   }
 }
 
+
 function normalizeTarget(target = {}) {
+
+  // Step 1: Get the ID from whichever property exists
+  const id = String(
+    target.target_id ?? target._id ?? target.id ?? ''
+  );
+
+  // Step 2: Return a standardized frontend object
   return {
-    _id: String(target._id ?? target.id ?? ''),
+    _id: id,
+    target_id: id,
     title: String(target.title || '').trim(),
-    targetValue: Number(target.targetValue) || 0,
-    currentValue: Number(target.currentValue) || 0,
-    deadline: target.deadline || todayISO(),
+    targetValue: Number(
+      target.target_value ?? target.targetValue ?? 0
+    ),
+    currentValue: Number(
+      target.current_value ?? target.currentValue ?? 0
+    ),
+    deadline: target.deadline
+      ? String(target.deadline).slice(0, 10)
+      : todayISO(),
     priority: TARGET_PRIORITY_OPTIONS.includes(target.priority)
       ? target.priority
       : 'Medium',
-    completed: COMPLETED_OPTIONS.includes(target.completed)
-      ? target.completed
-      : 'Open',
+    completed:
+      target.completion_status ??
+      target.completed ??
+      'Open',
     notes: String(target.notes || '').trim(),
-  }
+  };
 }
 

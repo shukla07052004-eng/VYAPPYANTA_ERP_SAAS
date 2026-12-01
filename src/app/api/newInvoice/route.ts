@@ -50,9 +50,12 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET() {
+  const client = await pool.connect()
   try {
 
-    const invoices = await pool.query(`
+    await client.query('BEGIN')
+
+    const invoices = await client.query(`
      SELECT
             e.invoice_id,
             e.invoice_number,
@@ -60,17 +63,14 @@ export async function GET() {
             e.party_id,
             e.date,
             e.due_date,
-            e.stock_qty,
-            e.purchase_price,
             e.discount,
-            e.gst,
             e.sub_total,
             e.tax,
             e.total,
             e.paid,
             e.status,
-            p.name AS party_name,
-            p.phone AS contact_number,
+            p.party_name AS partyName,
+            p.contact_number AS partyContact,
             p.city,
             p.gstin
     
@@ -82,9 +82,15 @@ export async function GET() {
     ORDER BY e.invoice_id DESC
    `);
 
+  //  SELECT * FROM invoices
+  //  SELECT * FROM invoice_item
+  //  SELECT * FROM parties
+
+   await client.query('COMMIT')
+
     return NextResponse.json({
       success: true,
-      data: invoices.rows,
+      data: invoices.rows[0],
     });
   } catch (error) {
     console.error("GET /api/newInvoice error:", error);

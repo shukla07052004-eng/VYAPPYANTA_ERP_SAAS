@@ -114,11 +114,10 @@ export default function PartyFormPage() {
 
     // 2. Build payload
     const payload = {
-      sr: form.partyCode,
       partyType: form.partyType,
       accountGroup: form.accountGroup,
 
-      companyName: form.companyName,
+      partyName: form.companyName,
       partyCode: form.partyCode,
 
       gstin: form.gstin,
@@ -130,7 +129,7 @@ export default function PartyFormPage() {
       email: form.email,
 
       address: {
-        addressLine1: form.billingAddress.addressLine1,
+        billingAddress: form.billingAddress.addressLine1,
         city: form.billingAddress.city,
         state: form.billingAddress.state,
         postalCode: form.billingAddress.postalCode,

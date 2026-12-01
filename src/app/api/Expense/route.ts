@@ -6,14 +6,14 @@ export async function GET() {
     const expense = await pool.query(
       `SELECT * 
       FROM expenses
-      ORDER BY created_id DESC
-      RETURNING *`
+      ORDER BY created_at DESC;`,
+      []
     )
 
     return NextResponse.json(
       {
         success: true,
-        data: expense.rows,
+        data: expense.rows[0],
       },
       { status: 200 }
     )

@@ -172,7 +172,7 @@ export default function NewInvoicePage() {
     setForm((current) => ({
       ...current,
       // MongoDB Party ID
-      partyId: party._id || party.id || '',
+      partyId: party.party_id || party.id || '',
       // Party snapshot
       party:
         party.name ||
@@ -393,18 +393,8 @@ export default function NewInvoicePage() {
     try {
         const payload = {
         invoiceType: form.invoiceType,
-
+        
         partyId: form.partyId,
-
-        partySnapshot: {
-          name: form.party,
-          gstin: form.gstin,
-          phone: form.phone,
-          contactPerson: form.contactPerson,
-          billingAddress: form.billingAddress,
-          city: form.city,
-        },
-
         date: form.date,
         dueDate: form.dueDate,
 
@@ -425,8 +415,10 @@ export default function NewInvoicePage() {
 
         subtotal: Number(subtotal),
         tax: Number(tax),
+        tax_breakdown: taxBreakdown,
         total: Number(total),
-
+        paid: '0',
+        status: 'unpaid',
         transport,
         notes: form.notes,
       }

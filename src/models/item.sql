@@ -26,3 +26,5 @@ ADD COLUMN recent_edited_on TIMESTAMP;
 
 ALTER TABLE items
 ADD COLUMN item_hsn VARCHAR(10) NOT NULL;.
+
+SELECT * FROM items;

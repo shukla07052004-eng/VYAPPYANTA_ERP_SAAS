@@ -39,3 +39,10 @@ ADD COLUMN mode VARCHAR(20) NOT NULL DEFAULT 'Credit'
 CHECK (
         mode IN ('Credit', 'Cash', 'Bank', 'UPI', 'Against GRN')
 );
+
+CREATE SEQUENCE invoice_number_seq
+START 1
+INCREMENT 1;
+
+ALTER TABLE invoices
+ADD COLUMN discount INT 

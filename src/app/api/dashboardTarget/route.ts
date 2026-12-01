@@ -1,4 +1,3 @@
-import connectDB from "@/lib/dbconnect";
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/dbconnect";
 
@@ -7,8 +6,36 @@ export async function POST(req: NextRequest) {
     try {
 
         const data = await req.json();
-        const { title, targetValue, currentValue, deadline, priority, completed, notes } = data;
-        const normalizedTitle = title.trim().toLowerCase();
+        const {
+            title,
+            target_value,
+            targetValue,
+            current_value,
+            currentValue,
+            deadline,
+            priority,
+            completion_status,
+            completed,
+            notes
+        } = data;
+        const normalizedTitle = String(title || "").trim().toLowerCase();
+        const normalizedTargetValue = target_value ?? targetValue;
+        const normalizedCurrentValue = current_value ?? currentValue;
+        const normalizedStatus = completion_status ?? completed ?? "Open";
+
+        if (
+            !normalizedTitle ||
+            !Number.isFinite(Number(normalizedTargetValue)) ||
+            !Number.isFinite(Number(normalizedCurrentValue)) ||
+            !deadline ||
+            !["High", "Medium", "Low"].includes(priority) ||
+            !["Open", "Completed"].includes(normalizedStatus)
+        ) {
+            return NextResponse.json(
+                { success: false, message: "Invalid target data" },
+                { status: 400 }
+            );
+        }
 
         const existingTarget = await pool.query(
             `SELECT * FROM targets WHERE title = $1 `,
@@ -28,17 +55,25 @@ export async function POST(req: NextRequest) {
         }
 
         const target = await pool.query(
-            `INSERT INTO targets (title, target_value, current_value, deadline, priority, completed, notes)
+            `INSERT INTO targets (title, target_value, current_value, deadline, priority, completion_status, notes)
             VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING *;`,
-            [title, targetValue, currentValue, deadline, priority, completed ? "Open" : "Completed", notes]
+            [
+                normalizedTitle,
+                normalizedTargetValue,
+                normalizedCurrentValue,
+                deadline,
+                priority,
+                normalizedStatus,
+                notes ?? null
+            ]
         );
 
         return Response.json(
             {
                 success: true,
                 message: "Data saved successfully",
-                data: target
+                data: target.rows[0]
             },
             {
                 status: 201
